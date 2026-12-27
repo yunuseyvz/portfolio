@@ -3,25 +3,25 @@ import Footer from "../components/footer";
 import { DATA } from "../data/resume";
 import { cn } from "../lib/utils";
 import type { Metadata } from "next";
-import { Space_Grotesk, Inter, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const fontDisplay = Space_Grotesk({
-  subsets: ["latin"],
+const fontDisplay = localFont({
+  src: "./fonts/space-grotesk-latin.woff2",
   variable: "--font-display",
-  weight: ["400", "500", "600", "700"],
+  weight: "400 700",
 });
 
-const fontBody = Inter({
-  subsets: ["latin"],
+const fontBody = localFont({
+  src: "./fonts/inter-latin.woff2",
   variable: "--font-body",
-  weight: ["400", "500", "600"],
+  weight: "400 600",
 });
 
-const fontMono = JetBrains_Mono({
-  subsets: ["latin"],
+const fontMono = localFont({
+  src: "./fonts/jetbrains-mono-latin.woff2",
   variable: "--font-mono",
-  weight: ["400", "500"],
+  weight: "400 500",
 });
 
 export const metadata: Metadata = {
