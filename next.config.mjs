@@ -46,11 +46,11 @@ const nextConfig = {
       },
       {
         source: "/bachelorthesis",
-        destination: "https://bggsowsoco8s0kgkgwo4kg0w.yuemya.de/storage/v1/object/public/portfolio/bachelorthesis.pdf"
+        destination: "/projects/bachelor-thesis/bachelorthesis.pdf"
       },
       {
         source: "/wal-poster",
-        destination: "https://bggsowsoco8s0kgkgwo4kg0w.yuemya.de/storage/v1/object/public/portfolio/wal_poster.pdf"
+        destination: "/projects/wal/wal_poster.pdf"
       },
       {
         source: "/cv",
