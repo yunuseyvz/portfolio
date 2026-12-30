@@ -15,9 +15,9 @@ export default function Navbar() {
     <header className="flex flex-wrap items-center justify-between gap-x-4 py-3 sm:py-5">
       <Link
         href="/"
-        className="inline-flex min-h-11 items-center whitespace-nowrap font-display text-sm font-medium tracking-tight text-foreground transition-colors hover:text-accent"
+        className="inline-flex min-h-11 items-center whitespace-nowrap font-display text-base font-bold tracking-tight text-foreground transition-colors hover:text-accent"
       >
-        {DATA.name}
+        yuemya.de
       </Link>
       <nav aria-label="Main" className="-mx-2 flex items-center">
         {DATA.navbar.map((item) => {
