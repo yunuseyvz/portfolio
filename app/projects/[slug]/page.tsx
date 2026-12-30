@@ -1,10 +1,9 @@
-import { getProject, getProjects, getProjectBySlug } from "../../../data/projects";
-import { notFound } from "next/navigation";
+import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
-import { ImageGallery } from "./image-gallery";
-import { HeroImage } from "./hero-image";
-import { use } from "react";
+import { getProject, getProjectBySlug, getProjects } from "../../../data/projects";
+import { ProjectImages } from "./project-images";
 
 type Props = {
   params: Promise<{ slug: string }>;
@@ -12,125 +11,82 @@ type Props = {
 
 // Generate static paths for all projects for better performance
 export function generateStaticParams() {
-  const projects = getProjects();
-  return projects.map((project) => ({
-    slug: project.slug || project.id.toString(),
-  }));
+  return getProjects().map((project) => ({ slug: project.slug }));
 }
 
-export default function ProjectPage(props: Props) {
-  const params = use(props.params);
-  const { slug } = params;
+/** Accepts the slug or, for old links, the numeric id. */
+function findProject(slug: string) {
+  return /^\d+$/.test(slug) ? getProject(Number(slug)) : getProjectBySlug(slug);
+}
 
-  // Try to parse as a number (ID) first
-  const id = parseInt(slug, 10);
-  let project;
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const project = findProject((await params).slug);
+  if (!project) return { title: "Page not found", robots: { index: false } };
 
-  if (!isNaN(id)) {
-    project = getProject(id);
-  } else {
-    project = getProjectBySlug(slug);
-  }
+  return {
+    title: project.title,
+    description: project.summary,
+    alternates: { canonical: `/projects/${project.slug}` },
+    openGraph: {
+      type: "article",
+      images: [project.image],
+    },
+  };
+}
 
-  if (!project) {
-    notFound();
-  }
+export default async function ProjectPage({ params }: Props) {
+  const project = findProject((await params).slug);
+  if (!project) notFound();
 
   return (
-    <main className="space-y-10 pb-8 pt-8">
-      {/* Navigation */}
+    <main className="space-y-10 pb-8 pt-4">
       <Link
         href="/projects"
-        className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.15em] text-muted-foreground transition-colors hover:text-foreground"
+        className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
-        <ArrowLeft className="size-3" />
+        <ArrowLeft className="size-4" aria-hidden />
         All projects
       </Link>
 
-      {project.image && (
-        <HeroImage image={project.image} title={project.title} />
-      )}
-
-      {/* Project Details */}
-      <div className="space-y-6">
-        <div className="space-y-3">
+      <ProjectImages title={project.title} images={project.images}>
+        <div>
           <h1 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">
             {project.title}
           </h1>
-          <p className="font-mono text-[11px] uppercase tracking-[0.15em] text-muted-foreground">
-            {project.active ? (
-              <span className="text-accent">active</span>
-            ) : (
-              "completed"
-            )}
-            {project.year && (
-              <> &nbsp;·&nbsp; {project.active ? `${project.year} — present` : project.year}</>
-            )}
-          </p>
-        </div>
-
-        <p className="text-base leading-relaxed text-muted-foreground">
-          {project.description}
-        </p>
-
-        <div className="flex flex-wrap gap-x-12 gap-y-6">
-          {project.tags && project.tags.length > 0 && (
-            <div>
-              <h2 className="mb-2 font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-                Stack
-              </h2>
-              <p className="font-mono text-xs leading-loose text-foreground/80">
-                {project.tags.join("  ·  ")}
-              </p>
-            </div>
+          {project.year && (
+            <p className="mt-3 font-mono text-xs tabular-nums text-muted-foreground">
+              {project.active ? `Since ${project.year}` : project.year}
+            </p>
           )}
+
+          <p className="whitespace-pre-line mt-6 max-w-[36rem] text-base leading-relaxed text-foreground/85">
+            {project.description}
+          </p>
 
           {project.links && project.links.length > 0 && (
-            <div>
-              <h2 className="mb-2 font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-                Links
-              </h2>
-              <div className="flex flex-wrap gap-x-5 gap-y-2">
-                {project.links.map((link, index) => (
-                  <Link
-                    key={index}
-                    href={link.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 font-mono text-xs text-foreground/80 transition-colors hover:text-accent [&_svg]:size-3.5"
-                  >
-                    {link.icon}
-                    {link.type}
-                    <ArrowUpRight className="size-3 text-muted-foreground" />
-                  </Link>
-                ))}
-              </div>
+            <div className="mt-4 flex flex-wrap gap-x-6">
+              {project.links.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center gap-1 text-sm text-foreground underline decoration-border underline-offset-4 transition-colors hover:text-accent"
+                >
+                  {link.type}
+                  <ArrowUpRight className="size-3.5" aria-hidden />
+                </Link>
+              ))}
             </div>
           )}
-        </div>
-      </div>
 
-      {/* Project Showcase Images with Image Gallery */}
-      {project.images && project.images.length > 0 && (
-        <div>
-          <h2 className="mb-4 border-b border-border pb-3 font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-            Gallery
-          </h2>
-          <ImageGallery images={project.images} title={project.title} />
+          {project.tags.length > 0 && (
+            <p className="mt-4 max-w-[36rem] text-sm leading-relaxed text-muted-foreground">
+              {project.tags.join(", ")}
+            </p>
+          )}
         </div>
-      )}
-
-      {/* Project Content */}
-      {project.content && (
-        <div>
-          <h2 className="mb-4 border-b border-border pb-3 font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-            Details
-          </h2>
-          <div className="prose prose-invert max-w-none font-body text-muted-foreground">
-            <div dangerouslySetInnerHTML={{ __html: project.content }} />
-          </div>
-        </div>
-      )}
+      </ProjectImages>
     </main>
   );
 }

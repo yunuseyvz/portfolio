@@ -1,7 +1,13 @@
 import { DATA } from "../../data/resume";
-import { Icons } from "../../components/icons";
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Contact",
+  description: "How to reach Yunus Emre Yavuz: email, GitHub and LinkedIn.",
+  alternates: { canonical: "/contact" },
+};
 
 export default function Contact() {
   const { email, social } = DATA.contact;
@@ -11,13 +17,11 @@ export default function Contact() {
       label: "Email",
       value: email,
       href: `mailto:${email}`,
-      icon: Icons.email,
     },
     ...Object.values(social).map((s) => ({
       label: s.name,
       value: s.url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, ""),
       href: s.url,
-      icon: s.icon,
     })),
   ];
 
@@ -41,15 +45,19 @@ export default function Contact() {
               href={channel.href}
               target={channel.href.startsWith("mailto:") ? undefined : "_blank"}
               rel="noopener noreferrer"
-              className="group flex items-baseline justify-between gap-4 border-b border-border py-4 first:border-t"
+              className="group flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border py-4 first:border-t"
             >
-              <span className="inline-flex items-center gap-2.5 font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-                <channel.icon className="size-4 text-foreground/70" />
+              <span className="text-base text-muted-foreground">
                 {channel.label}
               </span>
-              <span className="inline-flex items-center gap-1.5 text-sm text-foreground/80 transition-colors group-hover:text-accent">
+              <span className="inline-flex items-center gap-1.5 text-base text-foreground transition-colors group-hover:text-accent">
                 {channel.value}
-                <ArrowUpRight className="size-3.5 text-muted-foreground transition-colors group-hover:text-accent" />
+                {!channel.href.startsWith("mailto:") && (
+                  <ArrowUpRight
+                    className="size-4 text-muted-foreground transition-colors group-hover:text-accent"
+                    aria-hidden
+                  />
+                )}
               </span>
             </Link>
           ))}

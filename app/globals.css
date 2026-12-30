@@ -105,7 +105,7 @@
     --secondary-foreground: 40 12% 88%;
 
     --muted: 32 5% 12%;
-    --muted-foreground: 36 6% 52%;
+    --muted-foreground: 36 7% 62%;
 
     /* Muted brass — used sparingly */
     --accent: 36 45% 62%;
@@ -128,6 +128,19 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 4px;
+    border-radius: 2px;
   }
   ::selection {
     background: hsl(var(--accent));

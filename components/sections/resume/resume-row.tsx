@@ -1,18 +1,23 @@
-import { ArrowUpRight } from "lucide-react";
+"use client";
+
+import { useId, useState } from "react";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { Reveal } from "./reveal";
+import { ScrollLine } from "./scroll-line";
 
-interface ResumeRowProps {
+export interface ResumeRowProps {
   title: string;
-  subtitle?: string;
-  href?: string;
-  logoUrl?: string;
+  subtitle: string;
+  href: string;
+  logoUrl: string;
   period: string;
   description?: string;
   thesis?: string;
-  meta?: readonly string[];
 }
 
+/** With a description, the row opens on click. Without one, its title links to `href`. */
 export function ResumeRow({
   title,
   subtitle,
@@ -21,65 +26,84 @@ export function ResumeRow({
   period,
   description,
   thesis,
-  meta,
 }: ResumeRowProps) {
+  const [open, setOpen] = useState(false);
+  const detailsId = useId();
+  const isExternal = !href.startsWith("/");
+  const toggle = () => setOpen((prev) => !prev);
+
   return (
-    <div className="flex gap-4 border-b border-border py-5 last:border-0">
-      {logoUrl && (
-        <div className="mt-0.5 flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-secondary/50 p-1.5">
+    <div className="border-b border-border py-5 group-first/item:pt-0 group-last/item:border-0">
+      {/* The button in the title handles the keyboard; this makes the whole row clickable. */}
+      <div
+        onClick={description ? toggle : undefined}
+        className={`group flex items-center gap-4 ${description ? "cursor-pointer" : ""}`}
+      >
+        <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-white p-1">
           <Image
             src={logoUrl}
-            alt={title}
+            alt=""
             width={36}
             height={36}
             className="size-full object-contain"
           />
         </div>
-      )}
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline justify-between gap-4">
-          <h3 className="text-sm font-medium text-foreground">
-            {href ? (
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-4">
+            <h3 className="text-base font-medium text-foreground">
+              {description ? (
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls={detailsId}
+                  className="-my-2.5 cursor-pointer py-2.5 text-left transition-colors group-hover:text-accent"
+                >
+                  {title}
+                  <ChevronDown
+                    className={`ml-1.5 inline size-4 text-muted-foreground transition-transform duration-300 motion-reduce:transition-none ${
+                      open ? "rotate-180" : ""
+                    }`}
+                    aria-hidden
+                  />
+                </button>
+              ) : (
+                <Link
+                  href={href}
+                  target={isExternal ? "_blank" : undefined}
+                  rel={isExternal ? "noopener noreferrer" : undefined}
+                  className="-my-2.5 inline-block py-2.5 transition-colors hover:text-accent"
+                >
+                  {title}
+                </Link>
+              )}
+            </h3>
+            <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
+              {period}
+            </span>
+          </div>
+          <ScrollLine text={subtitle} active={open} />
+        </div>
+      </div>
+
+      {description && (
+        <Reveal id={detailsId} open={open}>
+          <div className="pb-1 pl-[3.25rem] pt-2">
+            <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
+            {thesis && (
               <Link
-                href={href}
+                href={thesis}
+                prefetch={false}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="transition-colors hover:text-accent"
+                className="-mb-3 inline-flex min-h-11 items-center gap-1 text-sm text-foreground underline decoration-border underline-offset-4 transition-colors hover:text-accent"
               >
-                {title}
+                Read thesis
+                <ArrowUpRight className="size-3.5" aria-hidden />
               </Link>
-            ) : (
-              title
             )}
-          </h3>
-          <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
-            {period}
-          </span>
-        </div>
-        {subtitle && (
-          <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>
-        )}
-        {description && (
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground/80">
-            {description}
-          </p>
-        )}
-        {meta && meta.length > 0 && (
-          <p className="mt-2.5 font-mono text-[11px] leading-relaxed text-muted-foreground/60">
-            {meta.join("  ·  ")}
-          </p>
-        )}
-        {thesis && (
-          <Link
-            href={thesis}
-            prefetch={false}
-            className="mt-2.5 inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground transition-colors hover:text-accent"
-          >
-            Read thesis
-            <ArrowUpRight className="size-3" />
-          </Link>
-        )}
-      </div>
+          </div>
+        </Reveal>
+      )}
     </div>
   );
 }

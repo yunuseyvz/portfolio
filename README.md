@@ -8,10 +8,10 @@ Personal portfolio and resume site — live at [yuemya.de](https://yuemya.de). B
 
 ## Features
 
-- **Resume-style home page** — experience, education, and skills rendered from a single config file, with a one-click CV download
+- **Resume-style home page** — experience, freelance clients, and education rendered from the data files, with a link to the CV as a PDF
 - **On-demand LaTeX CV generation** — the [`/api/generate-cv`](app/api/generate-cv/route.ts) route compiles the LaTeX sources in `data/cv/` with [tectonic](https://tectonic-typesetting.github.io/).
-- **Projects page** — searchable, filterable showcase split into *design* and *engineering* disciplines, plus a collection of lab notes/experiments
-- **Project detail pages** — static generation with hero images and image galleries
+- **Projects page** — searchable, filterable showcase split into client work, software projects, and design & research, plus a short homelab list
+- **Project detail pages** — static generation with image collages that keep every image uncropped
 
 ## Tech Stack
 

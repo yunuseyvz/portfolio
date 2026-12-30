@@ -12,28 +12,39 @@ export default function Navbar() {
     href === "/" ? pathname === "/" : pathname.startsWith(href);
 
   return (
-    <header className="flex items-center justify-between py-6 sm:py-8">
+    <header className="flex flex-wrap items-center justify-between gap-x-4 py-3 sm:py-5">
       <Link
         href="/"
-        className="font-display text-sm font-medium tracking-tight text-foreground transition-colors hover:text-accent"
+        className="inline-flex min-h-11 items-center whitespace-nowrap font-display text-sm font-medium tracking-tight text-foreground transition-colors hover:text-accent"
       >
         {DATA.name}
       </Link>
-      <nav className="flex items-center gap-5">
-        {DATA.navbar.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={cn(
-              "relative font-mono text-[11px] uppercase tracking-[0.15em] transition-colors",
-              isActive(item.href)
-                ? "text-foreground after:absolute after:-bottom-1.5 after:left-0 after:h-px after:w-full after:bg-accent"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {item.label}
-          </Link>
-        ))}
+      <nav aria-label="Main" className="-mx-2 flex items-center">
+        {DATA.navbar.map((item) => {
+          const active = isActive(item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "inline-flex min-h-11 items-center px-2 text-sm transition-colors",
+                active
+                  ? "text-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <span
+                className={cn(
+                  "border-b py-0.5",
+                  active ? "border-accent" : "border-transparent"
+                )}
+              >
+                {item.label}
+              </span>
+            </Link>
+          );
+        })}
       </nav>
     </header>
   );

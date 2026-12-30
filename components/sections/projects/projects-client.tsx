@@ -1,221 +1,188 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { Braces, PenTool, Search, X, ChevronDown, ChevronUp } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
-import { ProjectCard } from "./project-card";
+import { useMemo, useState } from "react";
+import { flushSync } from "react-dom";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { Search, X } from "lucide-react";
+import { SectionHeading } from "../../section-heading";
 import { LabNotesSection } from "./lab-notes";
-import { getDiscipline, Project } from "../../../data/projects";
-import { LabExperiment } from "../../../data/experiments";
+import { ProjectCard } from "./project-card";
+import type { LabExperiment } from "../../../data/experiments";
+import { getDiscipline, type Project } from "../../../data/projects";
 
 interface ProjectsClientComponentProps {
   initialProjects: Project[];
-  initialExperiments?: LabExperiment[];
+  initialExperiments: LabExperiment[];
 }
+
+type Group = "client" | ReturnType<typeof getDiscipline>;
+
+const GROUPS: { id: Group; label: string }[] = [
+  { id: "client", label: "Freelance clients" },
+  { id: "engineering", label: "Software projects" },
+  { id: "design", label: "Design & research" },
+];
+
+/** Projects shown per group before "Show more". */
+const INITIAL_COUNT = 2;
+
+const groupOf = (project: Project): Group =>
+  project.client ? "client" : getDiscipline(project.subcategory);
+
+const matches = (term: string, ...texts: (string | undefined)[]) =>
+  texts.some((text) => text?.toLowerCase().includes(term));
 
 export default function ProjectsClientComponent({
   initialProjects,
-  initialExperiments = [],
+  initialExperiments,
 }: ProjectsClientComponentProps) {
   const [filterText, setFilterText] = useState("");
-  const [showAllEngineering, setShowAllEngineering] = useState(false);
-  const [showAllDesign, setShowAllDesign] = useState(false);
+  const [expanded, setExpanded] = useState<Partial<Record<Group, boolean>>>({});
 
-  const filteredProjects = useMemo(() => {
-    const term = filterText.toLowerCase();
-    return initialProjects
-      .filter((p) => {
-        return (
-          !term ||
-          p.title.toLowerCase().includes(term) ||
-          p.description.toLowerCase().includes(term) ||
-          p.tags?.some((t) => t.toLowerCase().includes(term))
-        );
-      })
-      .sort(
-        (a, b) =>
-          Number(b.active ?? false) - Number(a.active ?? false) ||
-          (b.year ?? 0) - (a.year ?? 0)
-      );
-  }, [initialProjects, filterText]);
+  const term = filterText.trim().toLowerCase();
+  const isSearching = term !== "";
 
-  const filteredExperiments = useMemo(() => {
-    const term = filterText.toLowerCase();
-    return initialExperiments.filter((exp) => {
-      return (
-        !term ||
-        exp.title.toLowerCase().includes(term) ||
-        exp.description.toLowerCase().includes(term) ||
-        exp.takeaway?.toLowerCase().includes(term) ||
-        exp.tags?.some((t) => t.toLowerCase().includes(term))
-      );
-    });
-  }, [initialExperiments, filterText]);
+  const projects = useMemo(
+    () =>
+      initialProjects
+        .filter((p) => matches(term, p.title, p.summary, p.description, ...p.tags))
+        .sort((a, b) => (b.year ?? 0) - (a.year ?? 0)),
+    [initialProjects, term]
+  );
 
-  const design = filteredProjects.filter((p) => getDiscipline(p.subcategory) === "design");
-  const engineering = filteredProjects.filter((p) => getDiscipline(p.subcategory) === "engineering");
+  const experiments = useMemo(
+    () =>
+      initialExperiments.filter((e) =>
+        matches(term, "homelab experiments ai agents", e.title, e.description, ...e.tags)
+      ),
+    [initialExperiments, term]
+  );
 
-  const isSearching = Boolean(filterText.trim());
-
-  const noResults =
-    filteredProjects.length === 0 &&
-    filteredExperiments.length === 0 &&
-    isSearching;
-
-  const groups = [
-    {
-      id: "engineering",
-      label: "Software Development",
-      icon: Braces,
-      projects: engineering,
-      limit: 2,
-      showAll: showAllEngineering,
-      toggleShowAll: () => setShowAllEngineering((prev) => !prev),
-    },
-    {
-      id: "design",
-      label: "Design & Research",
-      icon: PenTool,
-      projects: design,
-      limit: 2,
-      showAll: showAllDesign,
-      toggleShowAll: () => setShowAllDesign((prev) => !prev),
-    },
-  ];
+  const resultCount = projects.length + experiments.length;
 
   return (
-    <div className="space-y-12">
-      {/* ── Search ────────────────────────────────────────────── */}
-      <div className="relative border-b border-border transition-colors focus-within:border-foreground/40">
-        <Search className="pointer-events-none absolute left-0 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        <input
-          type="text"
-          placeholder="Search projects, homelab, or technologies…"
-          value={filterText}
-          onChange={(e) => setFilterText(e.target.value)}
-          className="h-10 w-full bg-transparent pl-6 pr-6 text-sm text-foreground outline-none placeholder:text-muted-foreground/60"
-        />
-        {filterText && (
-          <button
-            onClick={() => setFilterText("")}
-            className="absolute right-0 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-            aria-label="Clear search"
-          >
-            <X className="size-3.5" />
-          </button>
+    <MotionConfig reducedMotion="user">
+      <div className="space-y-14">
+        <search>
+          <label htmlFor="project-search" className="sr-only">
+            Search projects and experiments
+          </label>
+          <div className="relative border-b border-muted-foreground transition-colors focus-within:border-foreground">
+            <Search
+              className="pointer-events-none absolute left-0 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden
+            />
+            <input
+              id="project-search"
+              type="text"
+              autoComplete="off"
+              placeholder="Search projects and experiments"
+              value={filterText}
+              onChange={(e) => setFilterText(e.target.value)}
+              className="h-12 w-full bg-transparent pl-7 pr-11 text-base text-foreground placeholder:text-muted-foreground"
+            />
+            {filterText && (
+              <button
+                type="button"
+                onClick={() => setFilterText("")}
+                className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+                aria-label="Clear search"
+              >
+                <X className="size-4" aria-hidden />
+              </button>
+            )}
+          </div>
+          <p role="status" className="sr-only">
+            {isSearching && `${resultCount} ${resultCount === 1 ? "result" : "results"}`}
+          </p>
+        </search>
+
+        {isSearching && resultCount === 0 && (
+          <div className="text-base text-muted-foreground">
+            <p>Nothing here matches “{filterText.trim()}”.</p>
+            <button
+              type="button"
+              onClick={() => setFilterText("")}
+              className="inline-flex min-h-11 cursor-pointer items-center text-sm text-foreground underline decoration-border underline-offset-4 hover:text-accent"
+            >
+              Show everything
+            </button>
+          </div>
         )}
-      </div>
 
-      {/* ── Empty state ───────────────────────────────────────── */}
-      {noResults && (
-        <p className="py-16 text-center font-mono text-xs text-muted-foreground">
-          No projects or lab notes match your search.
-        </p>
-      )}
+        {GROUPS.map((group, groupIndex) => {
+          const items = projects.filter((p) => groupOf(p) === group.id);
+          if (items.length === 0) return null;
 
-      {/* ── Discipline groups (Software & Design) ─────────────── */}
-      {groups.map((group) => {
-        if (group.projects.length === 0) return null;
+          const extra = items.slice(INITIAL_COUNT);
+          const isOpen = isSearching || Boolean(expanded[group.id]);
+          const extraId = `more-${group.id}`;
 
-        const initialItems = group.projects.slice(0, group.limit);
-        const extraItems = group.projects.slice(group.limit);
-        const hasMore = extraItems.length > 0;
-
-        return (
-          <section key={group.id}>
-            <div className="mb-6 flex items-center gap-2.5 border-b border-border pb-3">
-              <group.icon className="size-3.5 text-accent" />
-              <h2 className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-                {group.label}
-              </h2>
-              <span className="font-mono text-[11px] text-muted-foreground/60">
-                ({group.projects.length})
-              </span>
-            </div>
-
-            {/* Always visible initial projects grid */}
-            <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2">
-              {initialItems.map((project) => (
-                <ProjectCard
-                  key={project.id}
-                  id={project.id}
-                  slug={project.slug}
-                  title={project.title}
-                  description={project.description}
-                  dates={project.year?.toString() ?? ""}
-                  tags={project.tags}
-                  image={project.image}
-                  links={project.links}
-                  active={project.active}
-                />
-              ))}
-            </div>
-
-            {/* Smooth height accordion for extra projects */}
-            {hasMore && (
-              <AnimatePresence initial={false}>
-                {(group.showAll || isSearching) && (
-                  <motion.div
-                    key="expanded-projects"
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: "auto", opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{
-                      height: { duration: 0.45, ease: [0.16, 1, 0.3, 1] },
-                      opacity: { duration: 0.3, ease: "easeInOut" },
-                    }}
-                    className="overflow-hidden"
-                  >
-                    <div className="grid grid-cols-1 gap-x-6 gap-y-10 pt-10 sm:grid-cols-2">
-                      {extraItems.map((project) => (
-                        <ProjectCard
-                          key={project.id}
-                          id={project.id}
-                          slug={project.slug}
-                          title={project.title}
-                          description={project.description}
-                          dates={project.year?.toString() ?? ""}
-                          tags={project.tags}
-                          image={project.image}
-                          links={project.links}
-                          active={project.active}
-                        />
-                      ))}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            )}
-
-            {/* Expander Button */}
-            {hasMore && !isSearching && (
-              <div className="mt-8 flex justify-center">
-                <button
-                  onClick={group.toggleShowAll}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary/30 px-3.5 py-1.5 font-mono text-[11px] uppercase tracking-wider text-muted-foreground transition-all duration-200 hover:border-foreground/20 hover:text-foreground"
-                >
-                  {group.showAll ? (
-                    <>
-                      Show less <ChevronUp className="size-3" />
-                    </>
-                  ) : (
-                    <>
-                      Show {extraItems.length} more{" "}
-                      {extraItems.length === 1 ? "project" : "projects"}{" "}
-                      <ChevronDown className="size-3" />
-                    </>
-                  )}
-                </button>
+          return (
+            <section key={group.id}>
+              <SectionHeading title={group.label} />
+              <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2">
+                {items.slice(0, INITIAL_COUNT).map((project, i) => (
+                  <ProjectCard
+                    key={project.id}
+                    project={project}
+                    eager={groupIndex === 0 && i < 2}
+                  />
+                ))}
               </div>
-            )}
-          </section>
-        );
-      })}
 
-      {/* ── Homelab & Experiments (Lab Notes) ───────────────────── */}
-      {filteredExperiments.length > 0 && (
-        <LabNotesSection experiments={filteredExperiments} />
-      )}
-    </div>
+              {extra.length > 0 && (
+                <>
+                  <div id={extraId}>
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: "auto", opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                          className="-mx-2 overflow-hidden px-2"
+                        >
+                          <div className="grid grid-cols-1 gap-x-6 gap-y-10 pb-2 pt-10 sm:grid-cols-2">
+                            {extra.map((project) => (
+                              <ProjectCard key={project.id} project={project} />
+                            ))}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                  {!isSearching && (
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      aria-controls={extraId}
+                      onClick={() => {
+                        flushSync(() =>
+                          setExpanded((prev) => ({ ...prev, [group.id]: !isOpen }))
+                        );
+                        // Continue at the first revealed project, not below all of them.
+                        if (!isOpen) {
+                          document
+                            .getElementById(extraId)
+                            ?.querySelector("a")
+                            ?.focus({ preventScroll: true });
+                        }
+                      }}
+                      className="mt-6 inline-flex min-h-11 cursor-pointer items-center text-sm text-foreground underline decoration-border underline-offset-4 transition-colors hover:text-accent"
+                    >
+                      {isOpen ? "Show fewer" : `Show ${extra.length} more`}
+                    </button>
+                  )}
+                </>
+              )}
+            </section>
+          );
+        })}
+
+        <LabNotesSection experiments={experiments} />
+
+      </div>
+    </MotionConfig>
   );
 }

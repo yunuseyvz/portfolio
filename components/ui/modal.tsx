@@ -1,191 +1,145 @@
 "use client";
 
-import * as React from "react";
-import { createPortal } from "react-dom";
-import { cn } from "../../lib/utils";
+import { useEffect, useRef, useState } from "react";
+import type { ProjectImage } from "../../data/projects";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { AnimatePresence, motion } from "framer-motion";
 
-interface ModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  children: React.ReactNode;
-  className?: string;
+interface ImageModalProps {
+  images: ProjectImage[];
+  /** Index of the open image, or null when closed. */
+  index: number | null;
+  title: string;
+  onIndexChange: (index: number | null) => void;
 }
 
-export function Modal({
-  isOpen,
-  onClose,
-  children,
-  className,
-}: ModalProps) {
-  const [isMounted, setIsMounted] = React.useState(false);
+const controlClass =
+  "flex size-11 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-secondary aria-disabled:cursor-default aria-disabled:text-muted-foreground/40 aria-disabled:hover:bg-transparent";
 
-  // Handle escape key press
-  React.useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
+/**
+ * Full-screen image viewer on the native <dialog>: the browser handles the
+ * focus trap, Escape, the inert page behind it and returning focus.
+ */
+export function ImageModal({ images, index, title, onIndexChange }: ImageModalProps) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const isOpen = index !== null;
 
-    if (isOpen) {
-      document.addEventListener("keydown", handleKeyDown);
-      // Prevent scrolling when modal is open
-      document.body.style.overflow = "hidden";
-    }
-
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog || !isOpen) return;
+    dialog.showModal();
+    document.documentElement.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = "";
+      document.documentElement.style.overflow = "";
+      dialog.close();
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
-  // Handle client-side portal mounting
-  React.useEffect(() => {
-    setIsMounted(true);
-  }, []);
+  // On the document, because focus can sit outside the dialog's buttons.
+  useEffect(() => {
+    if (index === null) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight" && index < images.length - 1) onIndexChange(index + 1);
+      if (e.key === "ArrowLeft" && index > 0) onIndexChange(index - 1);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [index, images.length, onIndexChange]);
 
-  if (!isMounted) return null;
-
-  return createPortal(
-    <AnimatePresence>
-      {isOpen && (
-        <motion.div 
-          className="fixed inset-0 z-50 flex items-center justify-center"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
-          onClick={onClose}
-        >
-          <motion.div 
-            className="absolute inset-0 bg-black/50 backdrop-blur-xs"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+  return (
+    <dialog
+      ref={ref}
+      aria-label={`${title}, images`}
+      onClose={() => onIndexChange(null)}
+      className="m-0 h-dvh max-h-none w-screen max-w-none bg-background text-foreground"
+    >
+      {index !== null && (
+        <div className="flex h-full flex-col">
+          <div className="flex items-center justify-between py-2 pl-6 pr-3">
+            <p aria-live="polite" className="font-mono text-xs tabular-nums text-muted-foreground">
+              {images.length > 1 && `${index + 1} / ${images.length}`}
+              <span className="sr-only"> {images[index].alt}</span>
+            </p>
+            <div className="flex items-center gap-1">
+              {images.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    className={controlClass}
+                    aria-label="Previous image"
+                    aria-disabled={index === 0}
+                    onClick={() => index > 0 && onIndexChange(index - 1)}
+                  >
+                    <ChevronLeft className="size-5" aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    className={controlClass}
+                    aria-label="Next image"
+                    aria-disabled={index === images.length - 1}
+                    onClick={() => index < images.length - 1 && onIndexChange(index + 1)}
+                  >
+                    <ChevronRight className="size-5" aria-hidden />
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                className={controlClass}
+                aria-label="Close"
+                onClick={() => onIndexChange(null)}
+              >
+                <X className="size-5" aria-hidden />
+              </button>
+            </div>
+          </div>
+          <LargeImage
+            key={images[index].src}
+            src={images[index].src}
+            alt={images[index].alt}
+            onDismiss={() => onIndexChange(null)}
           />
-          <motion.div 
-            className={cn(
-              "relative bg-background rounded-lg shadow-lg max-w-[90vw] max-h-[90vh]",
-              className
-            )}
-            initial={{ scale: 0.95, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.95, opacity: 0 }}
-            transition={{ type: "spring", damping: 20, stiffness: 300 }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button 
-              onClick={onClose}
-              className="absolute right-2 top-2 z-10 rounded-full p-2 bg-background/50 hover:bg-background/80 text-foreground/70 hover:text-foreground transition-colors"
-              aria-label="Close modal"
-            >
-              <X className="w-5 h-5" />
-            </button>
-            {children}
-          </motion.div>
-        </motion.div>
+        </div>
       )}
-    </AnimatePresence>,
-    document.body
+    </dialog>
   );
 }
 
-export function ImageModal({
-  isOpen,
-  onClose,
-  image,
-  alt,
-  onNext,
-  onPrevious,
-  hasNext,
-  hasPrevious,
-}: {
-  isOpen: boolean;
-  onClose: () => void;
-  image: string;
+interface LargeImageProps {
+  src: string;
   alt: string;
-  onNext?: () => void;
-  onPrevious?: () => void;
-  hasNext?: boolean;
-  hasPrevious?: boolean;
-}) {
-  // Track image loading state
-  const [isLoading, setIsLoading] = React.useState(true);
+  onDismiss: () => void;
+}
 
-  // Reset loading state when image changes
-  React.useEffect(() => {
-    setIsLoading(true);
-  }, [image]);
-
-  // Handle keyboard navigation
-  React.useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "ArrowRight" && onNext && hasNext) onNext();
-      if (e.key === "ArrowLeft" && onPrevious && hasPrevious) onPrevious();
-    };
-
-    if (isOpen) {
-      document.addEventListener("keydown", handleKeyDown);
-    }
-
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [isOpen, onNext, onPrevious, hasNext, hasPrevious]);
+/** Shown at its own size, scaled down to fit. A click beside it closes the viewer. */
+function LargeImage({ src, alt, onDismiss }: LargeImageProps) {
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} className="overflow-hidden p-0">
-      <div className="relative max-w-[90vw] max-h-[90vh] overflow-hidden">
-        {onPrevious && hasPrevious && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onPrevious();
-            }}
-            className="absolute left-2 top-1/2 z-10 -translate-y-1/2 rounded-full p-2 bg-background/30 hover:bg-background/50 text-foreground/70 hover:text-foreground transition-all hover:scale-110"
-            aria-label="Previous image"
-          >
-            <ChevronLeft className="w-6 h-6" />
-          </button>
-        )}
-        
-        {/* Loading spinner */}
-        {isLoading && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary/20 border-t-primary" 
-                 role="status" 
-                 aria-label="Loading image">
-            </div>
-          </div>
-        )}
-        
-        <AnimatePresence mode="wait">
-          <motion.img 
-            key={image}
-            src={image} 
-            alt={alt} 
-            className="object-contain max-w-full max-h-[90vh]"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onLoad={() => setIsLoading(false)}
-          />
-        </AnimatePresence>
-
-        {onNext && hasNext && (
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onNext();
-            }}
-            className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded-full p-2 bg-background/30 hover:bg-background/50 text-foreground/70 hover:text-foreground transition-all hover:scale-110"
-            aria-label="Next image"
-          >
-            <ChevronRight className="w-6 h-6" />
-          </button>
-        )}
-      </div>
-    </Modal>
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onDismiss();
+      }}
+      className="relative flex min-h-0 flex-1 items-center justify-center px-3 pb-6 sm:px-6"
+    >
+      {status !== "ready" && (
+        <p
+          role="status"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground"
+        >
+          {status === "error" ? "This image could not be loaded." : "Loading…"}
+        </p>
+      )}
+      {status !== "error" && (
+        // The original file at full resolution, so details stay readable.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src}
+          alt={alt}
+          onLoad={() => setStatus("ready")}
+          onError={() => setStatus("error")}
+          className="max-h-full max-w-full object-contain"
+        />
+      )}
+    </div>
   );
 }

@@ -30,14 +30,13 @@ export const metadata: Metadata = {
     default: `${DATA.name}`,
     template: `%s — ${DATA.name}`,
   },
-  description: DATA.description,
+  description: DATA.summary,
+  // Title and description of the preview follow each page's own metadata.
   openGraph: {
-    title: `${DATA.name}`,
-    description: DATA.description,
-    url: DATA.url,
     siteName: `${DATA.name}`,
     locale: "en_US",
     type: "website",
+    images: ["/projects/eazi/eazi_2.jpeg"],
   },
   robots: {
     index: true,
@@ -51,7 +50,6 @@ export const metadata: Metadata = {
     },
   },
   twitter: {
-    title: `${DATA.name}`,
     card: "summary_large_image",
   },
 };
