@@ -62,7 +62,7 @@ export default function ProjectsClientComponent({
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="space-y-14">
+      <div className="space-y-12">
         <search>
           <label htmlFor="project-search" className="sr-only">
             Search projects and experiments

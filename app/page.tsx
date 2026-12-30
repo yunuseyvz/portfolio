@@ -1,8 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
-import { FileText } from "lucide-react";
 import { SectionHeading } from "../components/section-heading";
 import { ResumeList } from "../components/sections/resume/resume-list";
+import { ViewCVButton } from "../components/sections/resume/view-cv-button";
 import { DATA } from "../data/resume";
 
 const heroLink =
@@ -12,9 +12,9 @@ export default function Page() {
   const socials = Object.values(DATA.contact.social);
 
   return (
-    <main className="flex flex-col space-y-16 pb-8">
+    <main className="flex flex-col space-y-8 pb-8">
       {/* Hero */}
-      <section className="pt-8 sm:pt-14">
+      <section className="pb-4 pt-8 sm:pt-14">
         <div className="size-16 overflow-hidden rounded-full">
           <Image
             src={DATA.avatarUrl}
@@ -96,17 +96,7 @@ export default function Page() {
         />
       </section>
 
-      <div className="text-center">
-        <a
-          href="/cv"
-          target="_blank"
-          rel="noopener"
-          className="inline-flex min-h-11 items-center gap-2 rounded-md bg-foreground px-4 text-sm font-medium text-background transition-colors hover:bg-foreground/85"
-        >
-          <FileText className="size-4" aria-hidden />
-          View CV
-        </a>
-      </div>
+      <ViewCVButton />
     </main>
   );
 }

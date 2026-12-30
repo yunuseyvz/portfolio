@@ -24,12 +24,9 @@ const CV_DIR = resolve(process.cwd(), 'data', 'cv');
 const MAIN_TEX = 'main.tex';
 const STYLE_STY = 'cvstyle.sty';
 
-// In-memory cache keyed by a hash of the source files' mtime+size, so
-// repeated hits do not pay the multi-second tectonic cost. Entries
-// expire after 5 minutes so a CV edit shows up quickly.
-type CacheEntry = { key: string; pdf: Buffer; expires: number };
-let cache: CacheEntry | null = null;
-const CACHE_TTL_MS = 5 * 60 * 1000;
+// The last PDF, kept in memory until one of the source files changes. Holds the
+// promise, so requests that arrive during a compile wait for the same one.
+let cache: { key: string; pdf: Promise<Buffer>; done: boolean } | null = null;
 
 async function sourceKey(): Promise<string> {
   const [a, b] = await Promise.all([
@@ -63,7 +60,9 @@ function tailOf(log: string, max = 4000): string {
   return log.length > max ? log.slice(-max) : log;
 }
 
-export async function GET(_req: NextRequest) {
+class CompileError extends Error {}
+
+async function compile(): Promise<Buffer> {
   const workDir = await mkdtemp(join(tmpdir(), 'cv-compile-'));
   try {
     // Stage the LaTeX sources in a clean temp dir
@@ -71,19 +70,34 @@ export async function GET(_req: NextRequest) {
     await copyFile(join(CV_DIR, STYLE_STY), join(workDir, STYLE_STY));
 
     const result = await runTectonic(workDir);
-    if (result.code !== 0) {
-      return NextResponse.json(
-        { error: 'LaTeX compilation failed', version: 'cv-v5', details: tailOf(result.log) },
-        { status: 500 },
-      );
-    }
+    if (result.code !== 0) throw new CompileError(tailOf(result.log));
+    return await readFile(join(workDir, 'main.pdf'));
+  } finally {
+    // Best-effort cleanup of the scratch dir
+    rm(workDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
 
-    const pdf = await readFile(join(workDir, 'main.pdf'));
+async function getPdf(): Promise<Buffer> {
+  const key = await sourceKey();
+  if (cache?.key === key) return cache.pdf;
 
-    // Cache the result keyed on the source files' mtime+size
-    const key = await sourceKey();
-    cache = { key, pdf, expires: Date.now() + CACHE_TTL_MS };
+  const entry = { key, pdf: compile(), done: false };
+  cache = entry;
+  try {
+    const pdf = await entry.pdf;
+    entry.done = true;
+    return pdf;
+  } catch (error) {
+    // The next request tries again.
+    if (cache === entry) cache = null;
+    throw error;
+  }
+}
 
+export async function GET(_req: NextRequest) {
+  try {
+    const pdf = await getPdf();
     return new NextResponse(new Uint8Array(pdf), {
       status: 200,
       headers: {
@@ -103,15 +117,14 @@ export async function GET(_req: NextRequest) {
       {
         error: isMissingTectonic
           ? 'tectonic is not installed on the server'
-          : 'Failed to compile CV',
+          : error instanceof CompileError
+            ? 'LaTeX compilation failed'
+            : 'Failed to compile CV',
         version: 'cv-v5',
         details: message,
       },
       { status: 500 },
     );
-  } finally {
-    // Best-effort cleanup of the scratch dir
-    rm(workDir, { recursive: true, force: true }).catch(() => {});
   }
 }
 
@@ -119,7 +132,7 @@ export async function GET(_req: NextRequest) {
 // compile is needed without paying for one.
 export async function HEAD(_req: NextRequest) {
   const key = await sourceKey().catch(() => null);
-  const hit = !!(key && cache && cache.key === key && cache.expires > Date.now());
+  const hit = !!(key && cache?.key === key && cache.done);
   return new NextResponse(null, {
     status: hit ? 200 : 404,
     headers: { 'X-Cache': hit ? 'HIT' : 'MISS' },
